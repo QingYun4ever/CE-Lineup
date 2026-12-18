@@ -1,0 +1,152 @@
+// Shared build logic for one Minecraft target (a subproject of versions/).
+// Sources live once in src/main and are run through a small line preprocessor:
+//   //#if MC >= 1.21.11      (also <, <=, >, ==, !=; join with && or ||)
+//   //#elif MC < 26.1
+//   //#else
+//   //#endif
+// Lines in inactive branches are dropped. MC versions compare numerically; "1.21.8" < "26.1".
+
+def mc = project.property('mc') as String
+boolean unobf = mcKey(mc) >= mcKey('26.1')
+apply plugin: unobf ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+static long mcKey(String v) {
+    def p = v.split('\\.').collect { it as int }
+    if (p[0] == 1) p = p.drop(1)
+    while (p.size() < 3) p << 0
+    return p[0] * 1_000_000L + p[1] * 1000L + p[2]
+}
+
+static boolean evalCond(String cond, long cur) {
+    def ors = cond.split(/\|\|/)
+    return ors.any { or ->
+        or.split(/&&/).every { term ->
+            def m = (term.trim() =~ /^MC\s*(>=|<=|==|!=|>|<)\s*([0-9.]+)$/)
+            if (!m.matches()) throw new GradleException("bad preprocessor condition: ${term}")
+            long v = mcKey(m.group(2))
+            switch (m.group(1)) {
+                case '>=': return cur >= v
+                case '<=': return cur <= v
+                case '>': return cur > v
+                case '<': return cur < v
+                case '==': return cur == v
+                default: return cur != v
+            }
+        }
+    }
+}
+
+static String preprocess(String text, long cur, String name) {
+    def out = new StringBuilder()
+    def stack = [] // each: [active, taken, parentActive]
+    boolean active = true
+    int n = 0
+    text.eachLine { line ->
+        n++
+        def t = line.trim()
+        if (t.startsWith('//#if ')) {
+            boolean c = evalCond(t.substring(6), cur)
+            stack.add([active, c])
+            active = active && c
+            out.append('\n'); return
+        }
+        if (t.startsWith('//#elif ')) {
+            if (stack.isEmpty()) throw new GradleException("${name}:${n}: #elif without #if")
+            def top = stack.last()
+            boolean c = !top[1] && evalCond(t.substring(8), cur)
+            if (c) top[1] = true
+            active = top[0] && c
+            out.append('\n'); return
+        }
+        if (t == '//#else') {
+            if (stack.isEmpty()) throw new GradleException("${name}:${n}: #else without #if")
+            def top = stack.last()
+            active = top[0] && !top[1]
+            top[1] = true
+            out.append('\n'); return
+        }
+        if (t == '//#endif') {
+            if (stack.isEmpty()) throw new GradleException("${name}:${n}: #endif without #if")
+            active = stack.removeLast()[0]
+            out.append('\n'); return
+        }
+        out.append(active ? line : '').append('\n') // keep line numbers
+    }
+    if (!stack.isEmpty()) throw new GradleException("${name}: unclosed #if")
+    return out.toString()
+}
+
+def javaVersion = unobf ? 25 : 21
+def ppDir = layout.buildDirectory.dir('pp')
+def srcRoot = rootProject.file('src/main')
+def cur = mcKey(mc)
+
+def pp = tasks.register('preprocess') {
+    inputs.dir(srcRoot)
+    inputs.property('mc', mc)
+    outputs.dir(ppDir)
+    doLast {
+        def out = ppDir.get().asFile
+        project.delete(out)
+        srcRoot.eachFileRecurse { f ->
+            if (f.isDirectory()) return
+            def rel = srcRoot.toPath().relativize(f.toPath()).toString()
+            def dst = new File(out, rel)
+            dst.parentFile.mkdirs()
+            if (f.name.endsWith('.java') || f.name.endsWith('.json')) dst.text = preprocess(f.getText('UTF-8'), cur, rel)
+            else java.nio.file.Files.copy(f.toPath(), dst.toPath())
+        }
+    }
+}
+
+version = "${rootProject.mod_version}+${mc}"
+group = 'dev.celineup'
+base { archivesName = 'celineup' }
+
+sourceSets.main.java.srcDirs = [ppDir.map { it.dir('java') }]
+sourceSets.main.resources.srcDirs = [ppDir.map { it.dir('resources') }]
+tasks.named('compileJava') { dependsOn pp }
+tasks.named('processResources') { dependsOn pp }
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn pp }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.terraformersmc.com/releases/'; content { includeGroup 'com.terraformersmc' } }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    if (unobf) {
+        implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+        implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api}"
+        compileOnly("com.terraformersmc:modmenu:${project.modmenu}") { transitive = false }
+    } else {
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api}"
+        modCompileOnly("com.terraformersmc:modmenu:${project.modmenu}") { transitive = false }
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaVersion
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    def props = [version: project.version, mc_range: project.property('mc_range'), java: javaVersion]
+    inputs.properties(props)
+    filesMatching(['fabric.mod.json', '*.mixins.json']) { expand(props) }
+}
+
+loom {
+    runs {
+        client { runDir = 'run' }
+    }
+}
+
+ext.finalJar = unobf ? tasks.named('jar').flatMap { it.archiveFile } : tasks.named('remapJar').flatMap { it.archiveFile }

@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag like v0.1.0 (it must match mod_version in gradle.properties) to build every
+# Minecraft version and publish the jars as a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag against mod_version
+        run: |
+          v=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match mod_version=$v"; exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build all Minecraft versions
+        run: ./gradlew dist --stacktrace
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: CE Lineup ${{ github.ref_name }}
+          files: dist/*.jar
+          generate_release_notes: true
+          body: |
+            Pick the jar for your Minecraft version and put it in `.minecraft/mods/` (Fabric API required, Mod Menu optional).
+
+            | Minecraft | File |
+            |---|---|
+            | 1.21.8 | `+1.21.8` |
+            | 1.21.9, 1.21.10 | `+1.21.10` |
+            | 1.21.11 | `+1.21.11` |
+            | 26.1.x | `+26.1.2` |
+            | 26.2 | `+26.2` |
+            | 26.3 | `+26.3` |

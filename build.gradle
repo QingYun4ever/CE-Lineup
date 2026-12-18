@@ -1,0 +1,21 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+subprojects {
+    apply from: rootProject.file('gradle/target.gradle')
+}
+
+// copies every target's jar into dist/
+tasks.register('dist') {
+    dependsOn subprojects.collect { it.tasks.named('build') }
+    doLast {
+        def out = file('dist'); out.mkdirs()
+        subprojects.each { p ->
+            def jar = p.ext.finalJar.get().asFile
+            copy { from jar; into out }
+            println "dist/${jar.name}"
+        }
+    }
+}

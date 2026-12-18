@@ -1,0 +1,23 @@
+{
+  "key.categories.celineup": "CE Lineup",
+  "key.category.celineup.keys": "CE Lineup",
+  "key.celineup.save": "Save last throw",
+  "key.celineup.cycle": "Next lineup at this spot",
+  "key.celineup.mode": "Lineup display mode",
+  "key.celineup.predict": "Toggle trajectory prediction",
+  "celineup.config.title": "CE Lineup Settings",
+  "celineup.config.show": "Show lineups",
+  "celineup.config.show.held": "While holding a grenade",
+  "celineup.config.show.all": "Always",
+  "celineup.config.show.off": "Off",
+  "celineup.config.predict": "Trajectory preview",
+  "celineup.config.builtin": "Built-in lineups",
+  "celineup.config.range": "Range",
+  "celineup.config.blocks": "%s blocks",
+  "celineup.config.author": "Author",
+  "celineup.config.author.hint": "Stored with saved lineups",
+  "celineup.config.calib": "Reset throw calibration (%s throws)",
+  "celineup.config.calib.confirm": "§cPress again to clear calibration",
+  "celineup.config.status": "Map: %s · %s lineups of yours",
+  "celineup.config.status.nomap": "unknown"
+}

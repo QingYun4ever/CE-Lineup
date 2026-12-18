@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "celineup",
+  "version": "${version}",
+  "name": "CE Lineup",
+  "description": "Utility lineups for the CounterEmber server: records grenade throws, shows where to stand, where to aim and how to throw, and predicts the trajectory.",
+  "authors": [
+    "Paper_Xiang"
+  ],
+  "icon": "assets/celineup/icon.png",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.celineup.CeLineup"
+    ],
+    "modmenu": [
+      "dev.celineup.ModMenuCompat"
+    ]
+  },
+  "mixins": [
+    "celineup.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16",
+    "minecraft": "${mc_range}",
+    "fabric-api": "*",
+    "java": ">=${java}"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

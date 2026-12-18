@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.celineup.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": ["ClientPacketListenerMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

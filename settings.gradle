@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+rootProject.name = 'ce-lineup'
+// one subproject per Minecraft target: versions/<name>/gradle.properties
+def only = providers.gradleProperty('only').getOrNull()
+file('versions').listFiles().findAll { new File(it, 'gradle.properties').exists() }.sort { it.name }.each {
+    if (only == null || only.split(',').contains(it.name)) {
+        include ":${it.name}"
+        project(":${it.name}").projectDir = it
+    }
+}
