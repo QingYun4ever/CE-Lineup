@@ -41,7 +41,7 @@ public class ConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        int w = 240, x = width / 2 - w / 2, y = Math.max(28, height / 6), row = 24;
+        int w = 240, x = width / 2 - w / 2, y = Math.max(24, Math.min(height / 6, height - 9 * 24 - 8)), row = 24;
         addRenderableWidget(new StringWidget(0, y - 20, width, 9, title, font));
 
         String show = SHOW.contains(s().show) ? s().show : "held";
@@ -70,6 +70,10 @@ public class ConfigScreen extends Screen {
         author.setHint(Component.translatable("celineup.config.author.hint"));
         author.setResponder(v -> s().author = v.strip());
         addRenderableWidget(author);
+        y += row;
+
+        addRenderableWidget(Button.builder(Component.translatable("celineup.config.manage"), b -> Mc.setScreen(new LineupScreen(this)))
+            .bounds(x, y, w, 20).build());
         y += row;
 
         Button reset = Button.builder(resetLabel(), b -> {

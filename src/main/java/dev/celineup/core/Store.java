@@ -31,6 +31,7 @@ public final class Store {
         public boolean builtin = true;   // show lineups mined from match recordings
         public double range = 96;
         public String author = "";
+        public List<String> hiddenBuiltin = new ArrayList<>();  // ids of built-in lineups the user hid
     }
 
     private final Path dir;
@@ -71,11 +72,94 @@ public final class Store {
     public static String newId() { return UUID.randomUUID().toString().substring(0, 8); }
 
     /** All lineups for a map: the user's own first, then built-in ones unless hidden. */
+    /** Lineups shown in game on this map: hidden ones left out. */
     public List<Lineup> forMap(String map) {
         List<Lineup> out = new ArrayList<>();
-        for (Lineup x : lineups) if (map != null && map.equals(x.map)) out.add(x);
-        if (settings.builtin) for (Lineup x : builtin) if (map != null && map.equals(x.map)) out.add(x);
+        for (Lineup x : lineups) if (map != null && map.equals(x.map) && !x.hidden) out.add(x);
+        if (settings.builtin) for (Lineup x : builtin) if (map != null && map.equals(x.map) && !isHidden(x)) out.add(x);
         return out;
+    }
+
+    /** Everything for the management screen, hidden ones included; map null = all maps. */
+    public List<Lineup> forManage(String map) {
+        List<Lineup> out = new ArrayList<>();
+        for (Lineup x : lineups) if (map == null || map.equals(x.map)) out.add(x);
+        for (Lineup x : builtin) if (map == null || map.equals(x.map)) out.add(x);
+        return out;
+    }
+
+    /** Map names that have lineups, sorted. */
+    public List<String> lineupMaps() {
+        java.util.TreeSet<String> s = new java.util.TreeSet<>();
+        for (Lineup x : lineups) if (x.map != null) s.add(x.map);
+        for (Lineup x : builtin) if (x.map != null) s.add(x.map);
+        return new ArrayList<>(s);
+    }
+
+    public boolean isBuiltin(Lineup l) { return builtin.contains(l); }
+
+    public boolean isHidden(Lineup l) { return isBuiltin(l) ? settings.hiddenBuiltin.contains(l.id) : l.hidden; }
+
+    public void setHidden(Lineup l, boolean h) {
+        if (isBuiltin(l)) {
+            settings.hiddenBuiltin.remove(l.id);
+            if (h) settings.hiddenBuiltin.add(l.id);
+            saveSettings();
+        } else {
+            l.hidden = h;
+            saveLineups();
+        }
+    }
+
+    /** Deletes one of the user's own lineups (built-in ones can only be hidden). */
+    public boolean delete(Lineup l) {
+        if (!lineups.remove(l)) return false;
+        saveLineups();
+        return true;
+    }
+
+    /** Adds imported lineups, skipping ones already there (same map, type, spot and angle). Returns {added, duplicates}. */
+    public int[] merge(List<Lineup> in) {
+        int added = 0, same = 0;
+        for (Lineup l : in) {
+            boolean dup = lineups.stream().anyMatch(x -> l.map.equals(x.map) && x.type == l.type
+                && x.standV().dist(l.standV()) < 0.05 && Math.abs(x.yaw - l.yaw) < 0.05 && Math.abs(x.pitch - l.pitch) < 0.05);
+            if (dup) { same++; continue; }
+            if (l.id == null || find(l.id) != null) l.id = newId();
+            if (l.source == null || l.source.equals("own")) l.source = "import";
+            l.hidden = false;
+            lineups.add(l);
+            added++;
+        }
+        if (added > 0) saveLineups();
+        return new int[] { added, same };
+    }
+
+    /** Writes an export file under export/ and returns it. */
+    public Path exportFile(String label, List<Lineup> l) throws java.io.IOException {
+        Path d = dir.resolve("export");
+        Files.createDirectories(d);
+        String safe = label.replaceAll("[^A-Za-z0-9_.-]", "_");
+        Path f = d.resolve(safe + "-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date()) + ".json");
+        Files.writeString(f, export(l));
+        return f;
+    }
+
+    /** Imports every .json in import/ and renames each to .json.done. Returns {files, added, duplicates, bad files}. */
+    public int[] importFolder() throws java.io.IOException {
+        Path d = dir.resolve("import");
+        Files.createDirectories(d);
+        int files = 0, added = 0, same = 0, bad = 0;
+        try (var s = Files.list(d)) {
+            for (Path f : s.filter(x -> x.getFileName().toString().toLowerCase().endsWith(".json")).sorted().toList()) {
+                try {
+                    int[] r = merge(parseImport(Files.readString(f)));
+                    added += r[0]; same += r[1]; files++;
+                    Files.move(f, f.resolveSibling(f.getFileName() + ".done"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (Exception e) { bad++; }
+            }
+        }
+        return new int[] { files, added, same, bad };
     }
 
     public List<MapPrint> allMaps() {

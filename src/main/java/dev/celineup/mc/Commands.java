@@ -20,10 +20,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-import java.nio.file.Files;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -82,7 +79,8 @@ public final class Commands {
                     .then(lit("off").executes(c -> builtin(false))))
                 .then(lit("export").executes(c -> export(false)).then(lit("all").executes(c -> export(true))))
                 .then(lit("import").executes(Commands::importClip))
-                .then(lit("config").executes(c -> { CeLineup.openConfig = true; return 1; }))
+                .then(lit("config").executes(c -> { CeLineup.openLater(() -> new ConfigScreen(null)); return 1; }))
+                .then(lit("manage").executes(c -> { CeLineup.openLater(() -> new LineupScreen(null)); return 1; }))
                 .then(lit("calib").executes(Commands::calib).then(lit("reset").executes(c -> {
                     CeLineup.store.calib = new Calibration(); CeLineup.store.saveCalib(); CeLineup.tracker.setCalib(CeLineup.store.calib);
                     Mc.msg("投掷校准已清空，回到默认参数"); return 1; })))
@@ -95,7 +93,7 @@ public final class Commands {
         Mc.msg("§7/cel list · del [id] · rename <id> <名字> · note <id> <说明> · side <id> T|CT");
         Mc.msg("§7/cel map [set <地图>|auto] · show off|held|all · predict on|off · builtin on|off");
         Mc.msg("§7/cel export [all]（复制到剪贴板）· import（从剪贴板导入）· calib [reset]");
-        Mc.msg("§7/cel config  设置界面（装了 Mod Menu 也可以在模组列表里点配置）");
+        Mc.msg("§7/cel manage  点位管理（改名、隐藏、删除、分享）· /cel config  设置");
         Mc.msg("§7按键：K 保存 · J 同一站位切换 · N 显示模式 · M 轨迹预判");
         return 1;
     }
@@ -236,13 +234,9 @@ public final class Commands {
         String map = CeLineup.maps.current();
         if (!all && map == null) { Mc.msg("§c地图未识别，用 /cel export all 导出全部"); return 0; }
         List<Lineup> l = CeLineup.store.lineups.stream().filter(x -> all || map.equals(x.map)).toList();
-        String json = Store.export(l);
-        Minecraft.getInstance().keyboardHandler.setClipboard(json);
+        Minecraft.getInstance().keyboardHandler.setClipboard(Store.export(l));
         try {
-            var dir = CeLineup.store.dir().resolve("export");
-            Files.createDirectories(dir);
-            var f = dir.resolve((all ? "all" : map) + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date()) + ".json");
-            Files.writeString(f, json);
+            var f = CeLineup.store.exportFile(all ? "all" : map, l);
             Mc.msg("已导出 " + l.size() + " 个点位到剪贴板，并存到 config/celineup/export/" + f.getFileName());
         } catch (Exception e) {
             Mc.msg("已导出 " + l.size() + " 个点位到剪贴板");
@@ -252,19 +246,8 @@ public final class Commands {
 
     private static int importClip(CommandContext<FabricClientCommandSource> c) {
         try {
-            List<Lineup> in = Store.parseImport(Minecraft.getInstance().keyboardHandler.getClipboard());
-            int added = 0, same = 0;
-            for (Lineup l : in) {
-                boolean dup = CeLineup.store.lineups.stream().anyMatch(x -> x.map.equals(l.map) && x.type == l.type
-                    && x.standV().dist(l.standV()) < 0.05 && Math.abs(x.yaw - l.yaw) < 0.05 && Math.abs(x.pitch - l.pitch) < 0.05);
-                if (dup) { same++; continue; }
-                if (l.id == null || CeLineup.store.find(l.id) != null) l.id = Store.newId();
-                if (l.source == null || l.source.equals("own")) l.source = "import";
-                CeLineup.store.lineups.add(l);
-                added++;
-            }
-            CeLineup.store.saveLineups();
-            Mc.msg("从剪贴板导入 " + added + " 个点位" + (same > 0 ? "，" + same + " 个已经有了" : ""));
+            int[] r = CeLineup.store.merge(Store.parseImport(Minecraft.getInstance().keyboardHandler.getClipboard()));
+            Mc.msg("从剪贴板导入 " + r[0] + " 个点位" + (r[1] > 0 ? "，" + r[1] + " 个已经有了" : ""));
             return 1;
         } catch (Exception e) {
             Mc.msg("§c剪贴板里不是点位数据（先让对方 /cel export）");

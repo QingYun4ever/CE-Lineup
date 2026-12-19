@@ -3,7 +3,6 @@ package dev.celineup;
 import dev.celineup.core.Store;
 import dev.celineup.core.ThrowRecord;
 import dev.celineup.mc.Commands;
-import dev.celineup.mc.ConfigScreen;
 import dev.celineup.mc.Guide;
 import dev.celineup.mc.Hud;
 import dev.celineup.mc.MapDetect;
@@ -27,8 +26,10 @@ public final class CeLineup implements ClientModInitializer {
     public static Guide guide;
     private static KeyMapping keySave, keyCycle, keyMode, keyPredict;
     private static long ticks;
-    /** set by /cel config: opened on the next tick, after the chat screen has closed */
-    public static boolean openConfig;
+    /** a screen asked for by a command: opened on the next tick, after the chat screen has closed */
+    private static java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> openNext;
+
+    public static void openLater(java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> s) { openNext = s; }
 
     @Override
     public void onInitializeClient() {
@@ -52,7 +53,7 @@ public final class CeLineup implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         ticks++;
-        if (openConfig) { openConfig = false; Mc.setScreen(new ConfigScreen(null)); }
+        if (openNext != null) { var s = openNext; openNext = null; Mc.setScreen(s.get()); }
         tracker.tick(mc);
         maps.tick(mc.level, ticks);
         while (keySave.consumeClick()) Commands.quickSave();

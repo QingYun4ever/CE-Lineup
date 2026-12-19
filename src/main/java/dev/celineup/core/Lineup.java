@@ -21,6 +21,7 @@ public final class Lineup {
     public String author = "";
     public String source = "own";    // own | replay | import
     public long created;
+    public boolean hidden;           // kept but not shown in game (managed in the lineup screen)
 
     public V3 standV() { return V3.of(stand); }
     public V3 endV() { return V3.of(end); }
