@@ -57,6 +57,5 @@
   "celineup.manage.folder": "Open folder",
   "celineup.manage.failed": "§cFailed: %s",
   "key.celineup.nadeview": "Grenade view (hold, camera rides the prediction)",
-  "celineup.config.miniview": "Aim window (landing view)",
   "key.celineup.freecam": "Free camera (toggle, player stays)"
 }

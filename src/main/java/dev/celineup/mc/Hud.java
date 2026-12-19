@@ -7,7 +7,6 @@ public final class Hud {
     private Hud() { }
 
     public static void draw(Platform.Gfx g, Guide guide) {
-        MiniView.draw(g);
         List<String> lines = guide.hud;
         if (lines.isEmpty()) return;
         int w = 0;

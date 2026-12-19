@@ -13,8 +13,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.Level;
 
 /**
- * /cel solve: the crosshair marks where the grenade should land; the solver looks around the player for where to
- * stand and how to aim (see core.Solver). Results show like saved lineups until cleared; /cel solve save <n> keeps one.
+ * /cel solve, then two middle clicks: the crosshair marks where the grenade should land, then the player's feet
+ * where to throw from; the solver looks around that spot for where exactly to stand and how to aim (see core.Solver). Results show like saved lineups until cleared; /cel solve save <n> keeps one.
  */
 public final class Solve {
     private static volatile List<Lineup> results = List.of();
@@ -27,33 +27,76 @@ public final class Solve {
     private Solve() { }
 
     public static List<Lineup> lineups() { return results; }
-    public static V3 target() { return results.isEmpty() && worker == null ? null : target; }
+    public static V3 target() { return target; }
     public static double tolerance() { return tolerance; }
     public static String hudLine() { return status; }
     public static boolean running() { return worker != null && worker.isAlive(); }
 
-    public static void start(double tol, double radius) {
+    /** Two middle clicks after /cel solve: 1 = landing (crosshair), 2 = where to throw from (your feet). */
+    private enum Pick { NONE, TARGET, STAND }
+    private static Pick pick = Pick.NONE;
+    private static double radius;
+    private static NadeType armedType;
+
+    public static boolean picking() { return pick != Pick.NONE; }
+
+    public static void start(double tol, double rad) {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
-        Level level = mc.level;
-        if (p == null || level == null) return;
+        if (p == null || mc.level == null) return;
         if (running()) { Mc.msg("§e正在计算上一个，先 /cel solve stop"); return; }
         NadeType type = Mc.nadeOf(p.getMainHandItem());
-        if (type == null) { Mc.msg("§e手里拿着要扔的道具，准星对着想让它落下的地方，再输入 /cel solve"); return; }
-        // the target: what the crosshair hits, brought down onto the floor under it
-        Physics.Collider live = Mc.collider(level);
+        if (type == null) { Mc.msg("§e先把要扔的道具拿在手里，再输入 /cel solve"); return; }
+        armedType = type;
+        tolerance = tol; radius = rad;
+        results = List.of(); target = null;
+        pick = Pick.TARGET;
+        status = "§d反推 1/2：准星对着想让它落下的地方，按 §f鼠标中键";
+        Mc.msg("§7反推：第一次按中键定落点，第二次按中键定出手位置（取你当时站的位置）。容差 " + tol + " 格，出手位置附近 " + (int) rad + " 格内找站位。/cel solve stop 取消");
+    }
+
+    /** Start of every client tick: the middle clicks are ours while picking (so the game does not pick blocks). */
+    public static void preTick(Minecraft mc) {
+        if (pick == Pick.NONE) return;
+        boolean clicked = false;
+        while (mc.options.keyPickItem.consumeClick()) clicked = true;
+        if (!clicked || mc.player == null || mc.level == null || Mc.screen() != null) return;
+        var p = mc.player;
+        if (pick == Pick.TARGET) {
+            V3 t = aimedFloor(mc);
+            if (t == null) return;
+            target = t;
+            pick = Pick.STAND;
+            status = "§d反推 2/2：走到想出手的地方，按 §f鼠标中键";
+            Mc.msg("§7落点 " + fmt(t) + "。现在走到想出手的地方，按中键");
+            return;
+        }
+        // second click: search around where the player stands now
+        pick = Pick.NONE;
+        NadeType type = Mc.nadeOf(p.getMainHandItem());
+        if (type == null) type = armedType;
+        V3 feet = Mc.v(p.position());
+        run(mc.level, type, target, feet);
+    }
+
+    /** What the crosshair hits, brought down onto the floor under it. */
+    private static V3 aimedFloor(Minecraft mc) {
+        var p = mc.player;
+        Physics.Collider live = Mc.collider(mc.level);
         V3 eye = Mc.v(p.getEyePosition());
         Physics.Hit h = live.clip(eye, eye.add(V3.look(p.getYRot(), p.getXRot()).mul(200)));
-        if (h == null) { Mc.msg("§e准星没有对着方块（200 格内）"); return; }
+        if (h == null) { Mc.msg("§e准星没有对着方块（200 格内）"); return null; }
         V3 t = h.pos().add(h.normal().mul(0.3));
         if (h.normal().y() < 0.5) {
             Physics.Hit f = live.clip(t, t.add(new V3(0, -24, 0)));
-            if (f == null) { Mc.msg("§e准星下方找不到地面"); return; }
+            if (f == null) { Mc.msg("§e准星下方找不到地面"); return null; }
             t = f.pos();
         }
-        t = new V3(t.x(), t.y() + 0.05, t.z());
-        V3 feet = Mc.v(p.position());
+        return new V3(t.x(), t.y() + 0.05, t.z());
+    }
 
+    private static void run(Level level, NadeType type, V3 t, V3 feet) {
+        double tol = tolerance;
         long t0 = System.currentTimeMillis();
         GridWorld w = snapshot(level, feet, t, radius);
         long snapMs = System.currentTimeMillis() - t0;
@@ -62,7 +105,7 @@ public final class Solve {
         prm.target = t; prm.tolerance = tol; prm.center = feet; prm.radius = radius; prm.type = type;
         prm.models = CeLineup.store.calib.models();
         prm.budgetMs = 30_000;
-        target = t; tolerance = tol; cancel = false; results = List.of();
+        cancel = false; results = List.of();
         status = "§b反推中…";
         String map = CeLineup.maps.current();
         worker = new Thread(() -> {
@@ -89,16 +132,16 @@ public final class Solve {
         worker.setDaemon(true);
         worker.setPriority(Thread.MIN_PRIORITY);
         worker.start();
-        Mc.msg("§7目标点 " + fmt(t) + "，容差 " + tol + " 格，在你周围 " + (int) radius + " 格内找站位…");
+        Mc.msg("§7在出手位置附近 " + (int) radius + " 格内找站位…");
     }
 
-    public static void stop() { cancel = true; status = null; }
+    public static void stop() { cancel = true; status = null; pick = Pick.NONE; if (!running() && results.isEmpty()) target = null; }
 
     public static void clear() { stop(); results = List.of(); target = null; }
 
     /** Leaving the room or the practice mode drops everything. */
     public static void tick(boolean allowed) {
-        if (!allowed && (running() || !results.isEmpty())) clear();
+        if (!allowed && (running() || picking() || !results.isEmpty() || target != null)) clear();
     }
 
     public static Lineup get(int n) {
@@ -108,7 +151,7 @@ public final class Solve {
 
     private static void report(List<Lineup> out, List<Solver.Solution> sol, long ms, long snapMs) {
         if (out.isEmpty()) {
-            Mc.msg("§e没找到能落进 " + tolerance + " 格范围的扔法（" + ms + " ms）。可以放宽容差或扩大范围：/cel solve <容差> <范围>");
+            Mc.msg("§e没找到能落进 " + tolerance + " 格范围的扔法（" + ms + " ms）。可以放宽容差、扩大范围，或换个出手位置：/cel solve <容差> <范围>");
             return;
         }
         Mc.msg("§f找到 " + out.size() + " 种扔法（" + (ms + snapMs) + " ms），已经像点位一样显示在世界里，越靠前越不容易扔歪：");

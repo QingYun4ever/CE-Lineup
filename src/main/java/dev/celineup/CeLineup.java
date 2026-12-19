@@ -5,7 +5,6 @@ import dev.celineup.core.ThrowRecord;
 import dev.celineup.mc.Commands;
 import dev.celineup.mc.CamCtl;
 import dev.celineup.mc.Debug;
-import dev.celineup.mc.MiniView;
 import dev.celineup.mc.Gate;
 import dev.celineup.mc.Guide;
 import dev.celineup.mc.Hud;
@@ -52,6 +51,7 @@ public final class CeLineup implements ClientModInitializer {
         keyPredict = Platform.key("predict", InputConstants.KEY_M);
         CamCtl.init();
 
+        ClientTickEvents.START_CLIENT_TICK.register(Solve::preTick);
         ClientTickEvents.END_CLIENT_TICK.register(CeLineup::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); CamCtl.off(); Solve.clear(); });
         ClientSendMessageEvents.COMMAND.register(Gate::onCommand);
@@ -80,7 +80,6 @@ public final class CeLineup implements ClientModInitializer {
         }
         tracker.tick(mc);
         maps.tick(mc.level, ticks);
-        MiniView.tick(mc, ticks);
         while (keySave.consumeClick()) Commands.quickSave();
         while (keyCycle.consumeClick()) guide.nextAtSpot();
         while (keyMode.consumeClick()) {

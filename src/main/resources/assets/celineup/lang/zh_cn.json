@@ -59,6 +59,5 @@
   "celineup.manage.folder": "打开文件夹",
   "celineup.manage.failed": "§c失败：%s",
   "key.celineup.nadeview": "道具视角（按住，镜头跟着预判飞）",
-  "celineup.config.miniview": "瞄准小窗（落点画面）",
   "key.celineup.freecam": "观察者视角（切换，人物不动）"
 }

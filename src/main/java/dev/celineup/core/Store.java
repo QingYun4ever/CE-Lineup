@@ -29,7 +29,6 @@ public final class Store {
         public String show = "held";     // off | held | all
         public boolean predict = true;
         public boolean debug = false;
-        public boolean miniview = true;  // small top-down / side window while aiming    // debug log (config/celineup/debug/)
         public boolean builtin = true;   // show lineups mined from match recordings
         public double range = 96;
         public String author = "";

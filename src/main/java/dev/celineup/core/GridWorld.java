@@ -12,7 +12,6 @@ public final class GridWorld implements Solver.World {
         public final double[][] boxes;   // grenade collision, block-local {x0,y0,z0,x1,y1,z1}; empty for barriers
         public final boolean playerSolid, visual;
         public final String name;
-        public int color = 0x808080;     // map colour, for the aim window
         public Kind(double[][] boxes, boolean playerSolid, boolean visual, String name) {
             this.boxes = boxes; this.playerSolid = playerSolid; this.visual = visual; this.name = name;
         }

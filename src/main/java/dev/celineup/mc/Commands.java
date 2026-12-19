@@ -87,12 +87,12 @@ public final class Commands {
                     .then(lit("pack").executes(c -> debugPack()))
                     .then(lit("mark").then(arg("text", StringArgumentType.greedyString()).executes(c -> {
                         Debug.mark(StringArgumentType.getString(c, "text")); Mc.msg("§7已在调试记录里加了标记"); return 1; }))))
-                .then(lit("solve").executes(c -> practice() ? solve(1.0, 24) : 0)
+                .then(lit("solve").executes(c -> practice() ? solve(1.0, 4) : 0)
                     .then(lit("stop").executes(c -> { Solve.stop(); Mc.msg("§7已取消"); return 1; }))
                     .then(lit("clear").executes(c -> { Solve.clear(); Mc.msg("§7反推结果已清除"); return 1; }))
                     .then(lit("save").then(arg("n", IntegerArgumentType.integer(1, 20)).executes(c -> solveSave(IntegerArgumentType.getInteger(c, "n")))))
-                    .then(arg("tolerance", DoubleArgumentType.doubleArg(0.3, 6)).executes(c -> practice() ? solve(DoubleArgumentType.getDouble(c, "tolerance"), 24) : 0)
-                        .then(arg("radius", IntegerArgumentType.integer(4, 48)).executes(c -> practice()
+                    .then(arg("tolerance", DoubleArgumentType.doubleArg(0.3, 6)).executes(c -> practice() ? solve(DoubleArgumentType.getDouble(c, "tolerance"), 4) : 0)
+                        .then(arg("radius", IntegerArgumentType.integer(1, 48)).executes(c -> practice()
                             ? solve(DoubleArgumentType.getDouble(c, "tolerance"), IntegerArgumentType.getInteger(c, "radius")) : 0))))
                 .then(lit("config").executes(c -> { CeLineup.openLater(() -> new ConfigScreen(null)); return 1; }))
                 .then(lit("manage").executes(c -> { CeLineup.openLater(() -> new LineupScreen(null)); return 1; }))
@@ -154,7 +154,7 @@ public final class Commands {
         Mc.msg("§7/cel list · del [id] · rename <id> <名字> · note <id> <说明> · side <id> T|CT");
         Mc.msg("§7/cel map [set <地图>|auto] · show off|held|all · predict on|off · builtin on|off");
         Mc.msg("§7/cel export [all]（复制到剪贴板）· import（从剪贴板导入）· calib [reset]");
-        Mc.msg("§7/cel solve [容差] [范围]  准星对着想落的地方，反推站哪、瞄哪（stop 取消 · clear 清除 · save <编号> 保存）");
+        Mc.msg("§7/cel solve [容差] [范围]  中键定落点，再中键定出手位置，反推站哪、瞄哪（stop 取消 · clear 清除 · save <编号> 保存）");
         Mc.msg("§7/cel debug on|off|pack|mark  调试记录（预判不准时用）");
         Mc.msg("§7/cel manage  点位管理（改名、隐藏、删除、分享）· /cel config  设置");
         Mc.msg("§7按键：K 保存 · J 同一站位切换 · N 显示模式 · M 轨迹预判");

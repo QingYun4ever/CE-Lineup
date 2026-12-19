@@ -36,8 +36,6 @@ final class Snap {
                             b[i] = new double[]{a.minX, a.minY, a.minZ, a.maxX, a.maxY, a.maxZ};
                         }
                         GridWorld.Kind kind = new GridWorld.Kind(b, !boxes.isEmpty(), !barrier, st.getBlock().getName().getString());
-                        int c = st.getMapColor(level, pos).col;
-                        kind.color = c == 0 ? 0x808080 : c;
                         k = w.kind(kind);
                         kinds.put(st, k);
                     }
