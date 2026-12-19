@@ -79,12 +79,36 @@ public final class Commands {
                     .then(lit("off").executes(c -> builtin(false))))
                 .then(lit("export").executes(c -> export(false)).then(lit("all").executes(c -> export(true))))
                 .then(lit("import").executes(Commands::importClip))
+                .then(lit("debug").executes(c -> debugStatus())
+                    .then(lit("on").executes(c -> { Debug.set(true); Mc.msg("调试记录：开。在练习房里扔道具，每次都会在聊天栏显示预判和实际的偏差；完了用 /cel debug pack 打包"); return 1; }))
+                    .then(lit("off").executes(c -> { Debug.set(false); Mc.msg("调试记录：关"); return 1; }))
+                    .then(lit("pack").executes(c -> debugPack()))
+                    .then(lit("mark").then(arg("text", StringArgumentType.greedyString()).executes(c -> {
+                        Debug.mark(StringArgumentType.getString(c, "text")); Mc.msg("§7已在调试记录里加了标记"); return 1; }))))
                 .then(lit("config").executes(c -> { CeLineup.openLater(() -> new ConfigScreen(null)); return 1; }))
                 .then(lit("manage").executes(c -> { CeLineup.openLater(() -> new LineupScreen(null)); return 1; }))
                 .then(lit("calib").executes(Commands::calib).then(lit("reset").executes(c -> {
                     CeLineup.store.calib = new Calibration(); CeLineup.store.saveCalib(); CeLineup.tracker.setCalib(CeLineup.store.calib);
                     Mc.msg("投掷校准已清空，回到默认参数"); return 1; })))
             );
+        }
+    }
+
+    private static int debugStatus() {
+        Mc.msg("调试记录：" + (Debug.on() ? "开" : "关") + (Debug.file() != null ? "，当前文件 debug/" + Debug.file().getFileName() + "（" + Debug.lines() + " 行）" : ""));
+        Mc.msg("§7/cel debug on|off · pack（打包发给开发者）· mark <说明>（在记录里插一条备注，比如“这颗明显偏近”）");
+        return 1;
+    }
+
+    private static int debugPack() {
+        try {
+            var zip = Debug.pack();
+            Mc.msg("已打包：config/celineup/export/" + zip.getFileName() + "，把这个文件发过来就行");
+            try { Mc.openFolder(zip.getParent()); } catch (Exception ignored) { }
+            return 1;
+        } catch (Exception e) {
+            Mc.msg("§c打包失败：" + e.getMessage());
+            return 0;
         }
     }
 
@@ -101,6 +125,7 @@ public final class Commands {
         Mc.msg("§7/cel list · del [id] · rename <id> <名字> · note <id> <说明> · side <id> T|CT");
         Mc.msg("§7/cel map [set <地图>|auto] · show off|held|all · predict on|off · builtin on|off");
         Mc.msg("§7/cel export [all]（复制到剪贴板）· import（从剪贴板导入）· calib [reset]");
+        Mc.msg("§7/cel debug on|off|pack|mark  调试记录（预判不准时用）");
         Mc.msg("§7/cel manage  点位管理（改名、隐藏、删除、分享）· /cel config  设置");
         Mc.msg("§7按键：K 保存 · J 同一站位切换 · N 显示模式 · M 轨迹预判");
         return 1;

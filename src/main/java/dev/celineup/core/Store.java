@@ -28,6 +28,7 @@ public final class Store {
     public static final class Settings {
         public String show = "held";     // off | held | all
         public boolean predict = true;
+        public boolean debug = false;    // debug log (config/celineup/debug/)
         public boolean builtin = true;   // show lineups mined from match recordings
         public double range = 96;
         public String author = "";

@@ -3,6 +3,7 @@ package dev.celineup;
 import dev.celineup.core.Store;
 import dev.celineup.core.ThrowRecord;
 import dev.celineup.mc.Commands;
+import dev.celineup.mc.Debug;
 import dev.celineup.mc.Gate;
 import dev.celineup.mc.Guide;
 import dev.celineup.mc.Hud;
@@ -48,7 +49,7 @@ public final class CeLineup implements ClientModInitializer {
         keyPredict = Platform.key("predict", InputConstants.KEY_M);
 
         ClientTickEvents.END_CLIENT_TICK.register(CeLineup::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); });
         ClientSendMessageEvents.COMMAND.register(Gate::onCommand);
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Gate.onMessage(msg.getString()); });
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> Commands.register(d));
@@ -60,6 +61,8 @@ public final class CeLineup implements ClientModInitializer {
         ticks++;
         if (openNext != null) { var s = openNext; openNext = null; Mc.setScreen(s.get()); }
         Gate.tick(mc);
+        Debug.tick(mc);
+        if (ticks % 20 == 0) Debug.flush();
         if (!Gate.allowed(mc)) {
             // not in a practice room: no recording, no keys (the clicks are dropped, not kept for later)
             tracker.clear();
@@ -102,10 +105,10 @@ public final class CeLineup implements ClientModInitializer {
         if (e != null) tracker.onAdd(e);
     }
 
-    public static void onMove(int id) {
+    public static void onMove(int id, String kind) {
         var level = Minecraft.getInstance().level;
         if (level == null || tracker == null || !Gate.allowed()) return;
-        tracker.onMove(level.getEntity(id));
+        tracker.onMove(level.getEntity(id), kind);
     }
 
     public static void onRemove(int id) {

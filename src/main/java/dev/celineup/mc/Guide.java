@@ -125,6 +125,10 @@ public final class Guide {
         }
     }
 
+    /** The main prediction of the last frame, for the debug log. */
+    public record Pred(V3 origin, V3 v1, V3 end, int ticks, String model) { }
+    public volatile Pred lastPred;
+
     private void predict(Minecraft mc, LocalPlayer p, NadeType held) {
         V3 eye = Mc.v(p.getEyePosition());
         V3 look = V3.look(p.getYRot(), p.getXRot());
@@ -135,7 +139,9 @@ public final class Guide {
         int i = 0;
         for (Calibration.Model m : models) {
             V3 origin = eye.add(V3.of(m.off));
-            Physics.Result r = Physics.simulate(origin, m.velocity(look, pv), held, col);
+            V3 v1 = m.velocity(look, pv);
+            Physics.Result r = Physics.simulate(origin, v1, held, col);
+            if (i == 0) lastPred = new Pred(origin, v1, r.end, r.ticks, m.button);
             drawArc(r, held, i == 0, models.size() > 1 ? button(m.button) : null);
             i++;
         }

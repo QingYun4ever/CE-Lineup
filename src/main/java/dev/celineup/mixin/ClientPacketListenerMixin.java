@@ -1,9 +1,11 @@
 package dev.celineup.mixin;
 
 import dev.celineup.CeLineup;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,10 +20,17 @@ abstract class ClientPacketListenerMixin {
     private void celineup$add(ClientboundAddEntityPacket p, CallbackInfo ci) { CeLineup.onAdd(p.getId()); }
 
     @Inject(method = "handleEntityPositionSync", at = @At("RETURN"))
-    private void celineup$sync(ClientboundEntityPositionSyncPacket p, CallbackInfo ci) { CeLineup.onMove(p.id()); }
+    private void celineup$sync(ClientboundEntityPositionSyncPacket p, CallbackInfo ci) { CeLineup.onMove(p.id(), "sync"); }
 
     @Inject(method = "handleTeleportEntity", at = @At("RETURN"))
-    private void celineup$teleport(ClientboundTeleportEntityPacket p, CallbackInfo ci) { CeLineup.onMove(p.id()); }
+    private void celineup$teleport(ClientboundTeleportEntityPacket p, CallbackInfo ci) { CeLineup.onMove(p.id(), "teleport"); }
+
+    @Inject(method = "handleMoveEntity", at = @At("RETURN"))
+    private void celineup$move(ClientboundMoveEntityPacket p, CallbackInfo ci) {
+        var level = Minecraft.getInstance().level;
+        var e = level == null ? null : p.getEntity(level);
+        if (e != null) CeLineup.onMove(e.getId(), "move");
+    }
 
     @Inject(method = "handleRemoveEntities", at = @At("RETURN"))
     private void celineup$remove(ClientboundRemoveEntitiesPacket p, CallbackInfo ci) {

@@ -69,13 +69,15 @@ public final class Tracker {
         t.startMs = System.currentTimeMillis();
         t.spawn = Mc.v(e.position());
         live.put(e.getId(), t);
+        Debug.spawn(e.getId(), t.spawn);
     }
 
     /** A position packet (sync or teleport) for an entity: its server position is in the position codec. */
-    public void onMove(Entity e) {
+    public void onMove(Entity e, String kind) {
         if (e == null) return;
         ThrowRecord t = live.get(e.getId());
         if (t == null) return;
+        Debug.move(e.getId(), kind, Mc.v(e.getPositionCodec().getBase()), t.type);
         if (t.type == null) {
             NadeType type = e instanceof Display.ItemDisplay d ? Mc.nadeOf(d.getItemStack()) : null;
             if (type == null) {
@@ -94,7 +96,7 @@ public final class Tracker {
     public void onRemove(int id) {
         ThrowRecord t = live.remove(id);
         unknownTries.remove(id);
-        if (t != null) finish(t);
+        if (t != null) { Debug.remove(id); finish(t); }
     }
 
     private void matchOwn(ThrowRecord t) {
@@ -121,7 +123,8 @@ public final class Tracker {
         t.end = t.path.get(t.path.size() - 1);
         recentAll.add(t);
         while (recentAll.size() > 30) recentAll.remove(0);
-        if (!t.own) return;
+        if (!t.own) { Debug.unmatched(t, snaps); return; }
+        Debug.throwDone(t, calib, snaps); // before this throw goes into the calibration
         recentOwn.add(t);
         while (recentOwn.size() > 10) recentOwn.remove(0);
         boolean cal = false;
