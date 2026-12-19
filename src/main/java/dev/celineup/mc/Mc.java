@@ -101,6 +101,14 @@ public final class Mc {
         //#endif
     }
 
+    public static net.minecraft.client.gui.screens.Screen screen() {
+        //#if MC >= 26.2
+        return mc().gui.screen();
+        //#else
+        return mc().screen;
+        //#endif
+    }
+
     public static void setScreen(net.minecraft.client.gui.screens.Screen screen) {
         //#if MC >= 26.1
         mc().setScreenAndShow(screen);

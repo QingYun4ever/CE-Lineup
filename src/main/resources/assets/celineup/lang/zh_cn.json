@@ -57,5 +57,8 @@
   "celineup.manage.import.folder.none": "import 文件夹里没有 .json 文件（点“打开文件夹”把别人分享的文件放进 import）",
   "celineup.manage.import.folder.done": "导入 %s 个文件：新增 %s 个点位，%s 个已经有了，%s 个文件读不了",
   "celineup.manage.folder": "打开文件夹",
-  "celineup.manage.failed": "§c失败：%s"
+  "celineup.manage.failed": "§c失败：%s",
+  "key.celineup.freelook": "自由视角（按住，瞄准锁定）",
+  "key.celineup.nadeview": "道具视角（按住，镜头跟着预判飞）",
+  "celineup.config.miniview": "瞄准小窗（俯视+侧视）"
 }

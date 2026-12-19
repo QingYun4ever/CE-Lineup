@@ -49,7 +49,9 @@ public final class Guide {
     public void build(Minecraft mc, float partial) {
         draw.lines.clear(); draw.circles.clear(); draw.texts.clear(); draw.points.clear();
         hud.clear();
-        if (!Gate.allowed(mc)) return; // only in practice rooms
+        if (!Gate.allowed(mc)) { lastPred = null; return; } // only in practice rooms
+        String cam = CamCtl.hudLine();
+        if (cam != null) hud.add(cam);
         hudColor = WHITE;
         atSpot = null;
         focusDest = null;
@@ -63,6 +65,7 @@ public final class Guide {
         String map = maps.current();
 
         if (held != null && st.predict) predict(mc, p, held);
+        else lastPred = null;
 
         boolean show = "all".equals(st.show) || ("held".equals(st.show) && held != null);
         ThrowRecord last = tracker.lastOwn();
@@ -126,7 +129,7 @@ public final class Guide {
     }
 
     /** The main prediction of the last frame, for the debug log. */
-    public record Pred(V3 origin, V3 v1, V3 end, int ticks, String model) { }
+    public record Pred(V3 origin, V3 v1, V3 end, int ticks, String model, NadeType type, List<V3> path, List<V3> bounces) { }
     public volatile Pred lastPred;
 
     private void predict(Minecraft mc, LocalPlayer p, NadeType held) {
@@ -141,7 +144,7 @@ public final class Guide {
             V3 origin = eye.add(V3.of(m.off));
             V3 v1 = m.velocity(look, pv);
             Physics.Result r = Physics.simulate(origin, v1, held, col);
-            if (i == 0) lastPred = new Pred(origin, v1, r.end, r.ticks, m.button);
+            if (i == 0) lastPred = new Pred(origin, v1, r.end, r.ticks, m.button, held, List.copyOf(r.points), List.copyOf(r.bounces));
             drawArc(r, held, i == 0, models.size() > 1 ? button(m.button) : null);
             i++;
         }
@@ -258,7 +261,7 @@ public final class Guide {
         return n.size() > max ? s + " 等" + n.size() + "个" : s;
     }
 
-    static float radius(NadeType t) {
+    public static float radius(NadeType t) {
         return switch (t) {
             case SMOKE -> 2.2f;
             case MOLOTOV, INCENDIARY -> 1.6f;

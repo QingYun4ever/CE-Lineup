@@ -3,7 +3,9 @@ package dev.celineup;
 import dev.celineup.core.Store;
 import dev.celineup.core.ThrowRecord;
 import dev.celineup.mc.Commands;
+import dev.celineup.mc.CamCtl;
 import dev.celineup.mc.Debug;
+import dev.celineup.mc.MiniView;
 import dev.celineup.mc.Gate;
 import dev.celineup.mc.Guide;
 import dev.celineup.mc.Hud;
@@ -47,9 +49,10 @@ public final class CeLineup implements ClientModInitializer {
         keyCycle = Platform.key("cycle", InputConstants.KEY_J);
         keyMode = Platform.key("mode", InputConstants.KEY_N);
         keyPredict = Platform.key("predict", InputConstants.KEY_M);
+        CamCtl.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(CeLineup::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); CamCtl.off(); });
         ClientSendMessageEvents.COMMAND.register(Gate::onCommand);
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Gate.onMessage(msg.getString()); });
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> Commands.register(d));
@@ -62,6 +65,7 @@ public final class CeLineup implements ClientModInitializer {
         if (openNext != null) { var s = openNext; openNext = null; Mc.setScreen(s.get()); }
         Gate.tick(mc);
         Debug.tick(mc);
+        CamCtl.tick(mc, Gate.allowed(mc));
         if (ticks % 20 == 0) Debug.flush();
         if (!Gate.allowed(mc)) {
             // not in a practice room: no recording, no keys (the clicks are dropped, not kept for later)
@@ -74,6 +78,7 @@ public final class CeLineup implements ClientModInitializer {
         }
         tracker.tick(mc);
         maps.tick(mc.level, ticks);
+        MiniView.tick(mc, ticks);
         while (keySave.consumeClick()) Commands.quickSave();
         while (keyCycle.consumeClick()) guide.nextAtSpot();
         while (keyMode.consumeClick()) {

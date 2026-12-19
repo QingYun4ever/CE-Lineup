@@ -55,5 +55,8 @@
   "celineup.manage.import.folder.none": "No .json files in the import folder (Open folder, then put shared files in import)",
   "celineup.manage.import.folder.done": "Imported %s files: %s new lineups, %s already there, %s unreadable files",
   "celineup.manage.folder": "Open folder",
-  "celineup.manage.failed": "§cFailed: %s"
+  "celineup.manage.failed": "§cFailed: %s",
+  "key.celineup.freelook": "Free look (hold, aim stays locked)",
+  "key.celineup.nadeview": "Grenade view (hold, camera rides the prediction)",
+  "celineup.config.miniview": "Aim window (top-down + side)"
 }

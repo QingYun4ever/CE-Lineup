@@ -41,7 +41,7 @@ public class ConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        int w = 240, x = width / 2 - w / 2, y = Math.max(24, Math.min(height / 6, height - 9 * 24 - 8)), row = 24;
+        int w = 240, x = width / 2 - w / 2, y = Math.max(24, Math.min(height / 6, height - 10 * 24 - 8)), row = 24;
         addRenderableWidget(new StringWidget(0, y - 20, width, 9, title, font));
 
         String show = SHOW.contains(s().show) ? s().show : "held";
@@ -51,6 +51,9 @@ public class ConfigScreen extends Screen {
         y += row;
         addRenderableWidget(CycleButton.onOffBuilder(s().predict)
             .create(x, y, w, 20, Component.translatable("celineup.config.predict"), (b, v) -> { s().predict = v; save(); }));
+        y += row;
+        addRenderableWidget(CycleButton.onOffBuilder(s().miniview)
+            .create(x, y, w, 20, Component.translatable("celineup.config.miniview"), (b, v) -> { s().miniview = v; save(); }));
         y += row;
         addRenderableWidget(CycleButton.onOffBuilder(s().builtin)
             .create(x, y, w, 20, Component.translatable("celineup.config.builtin"), (b, v) -> { s().builtin = v; save(); }));
