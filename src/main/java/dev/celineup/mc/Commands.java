@@ -259,7 +259,7 @@ public final class Commands {
         Calibration cal = CeLineup.store.calib;
         Mc.msg("投掷校准：" + cal.samples.size() + " 次你自己的投掷");
         for (Calibration.Model m : cal.models())
-            Mc.msg(String.format("§7%s 力度 %.3f 上抬 %.3f 跑动继承 %.2f/%.2f（%d 次）", m.button.isEmpty() ? "全部" : Guide.button(m.button), m.a, m.b, m.kh, m.ky, m.n));
+            Mc.msg(String.format("§7%s 力度 ×%.3f 上抬 %+.3f 跑动继承 %.2f/%.2f（%d 次）", m.button.isEmpty() ? "全部" : Guide.button(m.button), m.a, m.b, m.kh, m.ky, m.n));
         return 1;
     }
 

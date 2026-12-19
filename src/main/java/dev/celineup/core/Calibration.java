@@ -4,11 +4,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Throw model v1 = A*look + B*up + Kh*(player velocity xz) + Ky*(player velocity y), origin = eye + offset.
- * Defaults come from standing throws in match recordings; own throws refine it (ridge regression toward the defaults).
+ * Throw model v1 = A*base(look) + B*up + Kh*(player velocity xz) + Ky*(player velocity y), origin = eye + offset.
+ * base() is the full throw fitted from 238 standing throws in match recordings (median error 1.1%): the throw
+ * direction is raised by RAISE*(1-|angle|/90deg) and the speed falls the higher you aim. Own throws refine A, B, Kh
+ * and Ky per button (ridge regression toward the defaults), so weaker throws (another button) get a smaller A.
  */
 public final class Calibration {
-    public static final double A0 = 1.867, B0 = 0.176, KH0 = 0.90, KY0 = 1.0;
+    public static final double A0 = 1.0, B0 = 0.0, KH0 = 0.90, KY0 = 1.0;
+    static final double SPEED = 1.9251, SPEED_UP = -0.0815, RAISE = Math.toRadians(6.15);
+
+    /** Full-throw velocity for a look direction, standing still. */
+    public static V3 base(V3 look) {
+        double h = Math.hypot(look.x(), look.z());
+        double up = Math.atan2(look.y(), h);
+        double a = up + RAISE * (1 - Math.abs(up) / (Math.PI / 2));
+        double speed = SPEED + SPEED_UP * Math.sin(up);
+        double hx = h < 1e-9 ? 0 : look.x() / h, hz = h < 1e-9 ? 0 : look.z() / h;
+        return new V3(hx * Math.cos(a) * speed, Math.sin(a) * speed, hz * Math.cos(a) * speed);
+    }
 
     public static final class Sample {
         public double[] look, pv, v1, off;
@@ -23,7 +36,7 @@ public final class Calibration {
         public String button = "";
 
         public V3 velocity(V3 look, V3 pv) {
-            return look.mul(a).add(V3.UP.mul(b)).add(new V3(pv.x() * kh, pv.y() * ky, pv.z() * kh));
+            return base(look).mul(a).add(V3.UP.mul(b)).add(new V3(pv.x() * kh, pv.y() * ky, pv.z() * kh));
         }
     }
 
@@ -68,8 +81,10 @@ public final class Calibration {
         for (int i = 0; i < 4; i++) { ata[i][i] += lambda; atb[i] += lambda * prior[i]; }
         double ox = 0, oy = 0, oz = 0;
         for (Sample x : s) {
+            V3 bv = base(V3.of(x.look));
+            double[] bk = {bv.x(), bv.y(), bv.z()};
             for (int k = 0; k < 3; k++) {
-                double[] row = {x.look[k], k == 1 ? 1 : 0, k == 1 ? 0 : x.pv[k], k == 1 ? x.pv[k] : 0};
+                double[] row = {bk[k], k == 1 ? 1 : 0, k == 1 ? 0 : x.pv[k], k == 1 ? x.pv[k] : 0};
                 for (int i = 0; i < 4; i++) {
                     atb[i] += row[i] * x.v1[k];
                     for (int j = 0; j < 4; j++) ata[i][j] += row[i] * row[j];
