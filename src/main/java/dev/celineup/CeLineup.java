@@ -12,6 +12,7 @@ import dev.celineup.mc.Hud;
 import dev.celineup.mc.MapDetect;
 import dev.celineup.mc.Mc;
 import dev.celineup.mc.Platform;
+import dev.celineup.mc.Solve;
 import dev.celineup.mc.Tracker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -52,7 +53,7 @@ public final class CeLineup implements ClientModInitializer {
         CamCtl.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(CeLineup::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); CamCtl.off(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); Debug.close(); CamCtl.off(); Solve.clear(); });
         ClientSendMessageEvents.COMMAND.register(Gate::onCommand);
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Gate.onMessage(msg.getString()); });
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> Commands.register(d));
@@ -66,6 +67,7 @@ public final class CeLineup implements ClientModInitializer {
         Gate.tick(mc);
         Debug.tick(mc);
         CamCtl.tick(mc, Gate.allowed(mc));
+        Solve.tick(Gate.allowed(mc));
         if (ticks % 20 == 0) Debug.flush();
         if (!Gate.allowed(mc)) {
             // not in a practice room: no recording, no keys (the clicks are dropped, not kept for later)

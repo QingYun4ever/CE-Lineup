@@ -1,6 +1,8 @@
 package dev.celineup.mc;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -85,6 +87,13 @@ public final class Commands {
                     .then(lit("pack").executes(c -> debugPack()))
                     .then(lit("mark").then(arg("text", StringArgumentType.greedyString()).executes(c -> {
                         Debug.mark(StringArgumentType.getString(c, "text")); Mc.msg("§7已在调试记录里加了标记"); return 1; }))))
+                .then(lit("solve").executes(c -> practice() ? solve(1.0, 24) : 0)
+                    .then(lit("stop").executes(c -> { Solve.stop(); Mc.msg("§7已取消"); return 1; }))
+                    .then(lit("clear").executes(c -> { Solve.clear(); Mc.msg("§7反推结果已清除"); return 1; }))
+                    .then(lit("save").then(arg("n", IntegerArgumentType.integer(1, 20)).executes(c -> solveSave(IntegerArgumentType.getInteger(c, "n")))))
+                    .then(arg("tolerance", DoubleArgumentType.doubleArg(0.3, 6)).executes(c -> practice() ? solve(DoubleArgumentType.getDouble(c, "tolerance"), 24) : 0)
+                        .then(arg("radius", IntegerArgumentType.integer(4, 48)).executes(c -> practice()
+                            ? solve(DoubleArgumentType.getDouble(c, "tolerance"), IntegerArgumentType.getInteger(c, "radius")) : 0))))
                 .then(lit("config").executes(c -> { CeLineup.openLater(() -> new ConfigScreen(null)); return 1; }))
                 .then(lit("manage").executes(c -> { CeLineup.openLater(() -> new LineupScreen(null)); return 1; }))
                 .then(lit("calib").executes(Commands::calib).then(lit("reset").executes(c -> {
@@ -92,6 +101,26 @@ public final class Commands {
                     Mc.msg("投掷校准已清空，回到默认参数"); return 1; })))
             );
         }
+    }
+
+    private static int solve(double tol, int radius) {
+        Solve.start(tol, radius);
+        return 1;
+    }
+
+    private static int solveSave(int n) {
+        Lineup l = Solve.get(n);
+        if (l == null) { Mc.msg("§e没有第 " + n + " 个反推结果"); return 0; }
+        if (l.map == null) { Mc.msg("§e未识别地图，先 /cel map set <地图名>"); return 0; }
+        Lineup c = new com.google.gson.Gson().fromJson(new com.google.gson.Gson().toJson(l), Lineup.class);
+        c.id = Long.toString(System.currentTimeMillis(), 36);
+        c.name = l.type.zh + " " + l.name.replace("反推#" + n, "反推");
+        c.author = CeLineup.store.settings.author;
+        c.source = "solve";
+        CeLineup.store.lineups.add(c);
+        CeLineup.store.saveLineups();
+        Mc.msg("已保存为点位「" + c.name + "」（id " + c.id + "，可用 /cel rename 改名）");
+        return 1;
     }
 
     private static int debugStatus() {
@@ -125,6 +154,7 @@ public final class Commands {
         Mc.msg("§7/cel list · del [id] · rename <id> <名字> · note <id> <说明> · side <id> T|CT");
         Mc.msg("§7/cel map [set <地图>|auto] · show off|held|all · predict on|off · builtin on|off");
         Mc.msg("§7/cel export [all]（复制到剪贴板）· import（从剪贴板导入）· calib [reset]");
+        Mc.msg("§7/cel solve [容差] [范围]  准星对着想落的地方，反推站哪、瞄哪（stop 取消 · clear 清除 · save <编号> 保存）");
         Mc.msg("§7/cel debug on|off|pack|mark  调试记录（预判不准时用）");
         Mc.msg("§7/cel manage  点位管理（改名、隐藏、删除、分享）· /cel config  设置");
         Mc.msg("§7按键：K 保存 · J 同一站位切换 · N 显示模式 · M 轨迹预判");

@@ -11,9 +11,11 @@ import net.minecraft.world.entity.Entity;
 import java.util.List;
 
 /**
- * Camera takeover for practice rooms, while a key is held:
- *  - free look (Left Alt): the camera turns with the mouse, the player's real aim stays locked (nothing is sent);
- *  - grenade view (V, holding a grenade): the camera rides the predicted flight to the landing and stays there.
+ * Camera takeover for practice rooms:
+ *  - free camera (toggle, F6), like Tweakeroo's: the camera leaves the body and flies through walls with WASD,
+ *    jump/sneak for up/down and sprint for speed; the player stands still (its movement input is zeroed, so
+ *    nothing moves on the server) and keeps its aim;
+ *  - grenade view (hold V with a grenade): the camera rides the predicted flight to the landing and stays there.
  * Off everywhere else: Gate decides, and leaving a practice room drops it at once.
  */
 public final class CamCtl {
@@ -21,6 +23,11 @@ public final class CamCtl {
 
     public static Mode mode = Mode.NONE;
     private static float yaw, pitch;
+    private static int followId = -1, followGone;     // the real grenade followed in the grenade view
+    private static V3 followCur, followDir;
+    private static V3 camPos, camPrev;                // free camera, per tick (interpolated per frame)
+    private static boolean freeOn;                     // free camera toggled on
+    private static net.minecraft.world.entity.player.Input keys = net.minecraft.world.entity.player.Input.EMPTY;
     private static long nadeStart;
     private static KeyMapping keyFree, keyNade;
     private static final double NADE_SPEED = 1.5;   // flight ticks per real tick in the grenade view
@@ -31,27 +38,67 @@ public final class CamCtl {
     private CamCtl() { }
 
     public static void init() {
-        keyFree = Platform.key("freelook", InputConstants.KEY_LALT);
+        keyFree = Platform.key("freecam", InputConstants.KEY_F6);
         keyNade = Platform.key("nadeview", InputConstants.KEY_V);
     }
 
     /** Every client tick. */
     public static void tick(Minecraft mc, boolean allowed) {
-        Mode want = Mode.NONE;
+        while (keyFree.consumeClick()) freeOn = !freeOn && allowed;
+        if (!allowed || mc.player == null) freeOn = false;
+        Mode want = freeOn ? Mode.FREE : Mode.NONE;
         if (allowed && mc.player != null && Mc.screen() == null) {
             Guide.Pred pr = CeLineup.guide.lastPred;
             boolean held = Mc.nadeOf(mc.player.getMainHandItem()) != null;
-            if (keyNade.isDown() && held && pr != null && pr.path() != null && pr.path().size() > 1) want = Mode.NADE;
-            else if (keyFree.isDown()) want = Mode.FREE;
+            int fly = CeLineup.tracker.ownFlying();
+            if (keyNade.isDown() && (fly >= 0 || followId >= 0)) {
+                // thrown: ride the real grenade (kept on its last place for a moment after it is gone)
+                if (fly >= 0 && fly != followId) { followId = fly; followDir = null; followCur = null; }
+                want = Mode.NADE;
+            } else if (keyNade.isDown() && held && pr != null && pr.path() != null && pr.path().size() > 1) want = Mode.NADE;
+        }
+        if (!keyNade.isDown() || want != Mode.NADE) followId = -1;
+        if (followId >= 0 && mc.level != null) {
+            Entity e = mc.level.getEntity(followId);
+            if (e != null) {
+                V3 now = Mc.v(e.position());
+                if (followCur != null && now.dist(followCur) > 0.02) followDir = now.sub(followCur).norm();
+                followCur = now;
+                followGone = 0;
+            } else if (++followGone > 30) followId = -1;
         }
         if (want != mode) {
-            if (want == Mode.FREE && mc.player != null) { yaw = mc.player.getYRot(); pitch = mc.player.getXRot(); }
+            if (want == Mode.FREE && mc.player != null) {
+                yaw = mc.player.getYRot(); pitch = mc.player.getXRot();
+                camPos = camPrev = Mc.v(mc.player.getEyePosition());
+            }
             if (want == Mode.NADE) nadeStart = System.nanoTime();
             mode = want;
         }
+        if (mode == Mode.FREE) moveCamera();
     }
 
-    public static void off() { mode = Mode.NONE; }
+    /** Free camera flight, once a tick: noclip, relative to where the camera looks horizontally. */
+    private static void moveCamera() {
+        camPrev = camPos;
+        V3 fwd = V3.look(yaw, 0), right = new V3(-fwd.z(), 0, fwd.x());
+        V3 d = V3.ZERO;
+        if (keys.forward()) d = d.add(fwd);
+        if (keys.backward()) d = d.sub(fwd);
+        if (keys.right()) d = d.add(right);
+        if (keys.left()) d = d.sub(right);
+        if (keys.jump()) d = d.add(V3.UP);
+        if (keys.shift()) d = d.sub(V3.UP);
+        if (d.len() > 1e-6) camPos = camPos.add(d.norm().mul(keys.sprint() ? 1.2 : 0.45));
+    }
+
+    /** True while the player's own movement input must be dropped (the free camera takes the keys). */
+    public static boolean takesMovement() { return mode == Mode.FREE; }
+
+    /** The movement keys of this tick, read by the input mixin before it clears them for the player. */
+    public static void feed(net.minecraft.world.entity.player.Input in) { keys = in; }
+
+    public static void off() { mode = Mode.NONE; freeOn = false; followId = -1; }
 
     /** Mouse turning of an entity; true = taken (the player's own rotation does not change). */
     public static boolean onTurn(Entity e, double dx, double dy) {
@@ -73,10 +120,22 @@ public final class CamCtl {
         V3 eye = Mc.v(mc.player.getEyePosition(partial));
         Physics.Collider col = Mc.collider(mc.level);
         if (mode == Mode.FREE) {
-            if (!detached) return new View(eye, yaw, pitch, false);
-            // third person: orbit around the head along the free look direction, pulled in before walls
-            V3 back = V3.look(yaw, pitch).mul(-4);
-            return new View(clipped(col, eye, eye.add(back)), yaw, pitch, true);
+            if (camPos == null) camPos = camPrev = eye;
+            V3 p = camPrev.add(camPos.sub(camPrev).mul(partial));
+            return new View(p, yaw, pitch, true);
+        }
+        if (followId >= 0) {
+            Entity e = mc.level.getEntity(followId);
+            V3 p = e != null ? Mc.v(e.getPosition(partial)) : followCur;
+            if (p != null) {
+                V3 dir = followDir != null ? followDir : V3.look(mc.player.getYRot(), mc.player.getXRot());
+                V3 flat = new V3(dir.x(), 0, dir.z());
+                if (flat.len() < 0.2) flat = V3.look(mc.player.getYRot(), 0);
+                // behind and a bit above the grenade, looking at it
+                V3 cam = clipped(col, p.add(new V3(0, 0.3, 0)), p.sub(flat.norm().mul(2.6)).add(new V3(0, 1.0, 0)));
+                V3 look = p.sub(cam).norm();
+                return new View(cam, (float) look.yaw(), (float) look.pitch(), true);
+            }
         }
         Guide.Pred pr = CeLineup.guide.lastPred;
         if (pr == null || pr.path() == null || pr.path().size() < 2) return null;
@@ -118,8 +177,8 @@ public final class CamCtl {
 
     public static String hudLine() {
         return switch (mode) {
-            case FREE -> "§b自由视角 §7· 瞄准已锁定，松开键回来";
-            case NADE -> "§b道具视角 §7· 松开键回来";
+            case FREE -> "§b观察者视角 §7· WASD/空格/Shift 飞，疾跑加速 · 人物原地不动 · 再按一次退出";
+            case NADE -> followId >= 0 ? "§b道具视角 · 跟随刚扔出的道具 §7· 松开键回来" : "§b道具视角 · 预演轨迹 §7· 松开键回来";
             default -> null;
         };
     }

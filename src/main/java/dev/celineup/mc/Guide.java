@@ -71,13 +71,22 @@ public final class Guide {
         ThrowRecord last = tracker.lastOwn();
         if (last != null && System.currentTimeMillis() - last.startMs < 12_000)
             hud.add("§7已记录刚才的" + last.type.zh + "，按 §fK§7 保存为点位");
-        if (!show) return;
-        if (map == null) {
+        String solving = Solve.hudLine();
+        if (solving != null) hud.add(solving);
+        V3 goal = Solve.target();
+        if (goal != null) {
+            draw.circles.add(new Draw.Circle(goal, (float) Solve.tolerance(), 0xFFFF55FF, 3f, 0x33FF55FF, true));
+            draw.texts.add(new Draw.Text(goal.add(new V3(0, 0.6, 0)), "反推目标", 0xFFFF55FF, 1f, true));
+        }
+        List<Lineup> solved = Solve.lineups();
+        if (!show && solved.isEmpty()) return;
+        if (map == null && solved.isEmpty()) {
             if (held != null) hud.add("§e未识别地图：输入 /cel map set <地图名>");
             return;
         }
         List<Lineup> all = new ArrayList<>();
-        for (Lineup l : store.forMap(map)) {
+        for (Lineup l : solved) if (held == null || l.type.sameFamily(held)) all.add(l);
+        for (Lineup l : map == null || !show ? List.<Lineup>of() : store.forMap(map)) {
             if (held != null && !l.type.sameFamily(held)) continue;
             if (l.endV().dist(eye) > st.range && l.standV().dist(eye) > st.range) continue;
             all.add(l);

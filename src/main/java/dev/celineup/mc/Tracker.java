@@ -41,6 +41,13 @@ public final class Tracker {
 
     public Tracker(Calibration calib, Listener listener) { this.calib = calib; this.listener = listener; }
 
+    /** Entity id of our newest grenade still in the air (or lying there before it goes off), or -1. */
+    public int ownFlying() {
+        ThrowRecord best = null;
+        for (ThrowRecord t : live.values()) if (t.own && (best == null || t.startMs > best.startMs)) best = t;
+        return best == null ? -1 : best.entityId;
+    }
+
     public ThrowRecord lastOwn() { return recentOwn.isEmpty() ? null : recentOwn.get(recentOwn.size() - 1); }
 
     public void clear() { live.clear(); unknownTries.clear(); snaps.clear(); }
