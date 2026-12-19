@@ -52,9 +52,9 @@ public final class Commands {
             d.register(lit(root)
                 .executes(c -> help(c))
                 .then(lit("help").executes(Commands::help))
-                .then(lit("save").executes(c -> save(c, null))
-                    .then(arg("name", StringArgumentType.greedyString()).executes(c -> save(c, StringArgumentType.getString(c, "name")))))
-                .then(lit("list").executes(Commands::list))
+                .then(lit("save").executes(c -> practice() ? save(c, null) : 0)
+                    .then(arg("name", StringArgumentType.greedyString()).executes(c -> practice() ? save(c, StringArgumentType.getString(c, "name")) : 0)))
+                .then(lit("list").executes(c -> practice() ? list(c) : 0))
                 .then(lit("del").executes(c -> del(c, null))
                     .then(arg("id", StringArgumentType.word()).suggests(IDS).executes(c -> del(c, StringArgumentType.getString(c, "id")))))
                 .then(lit("rename").then(arg("id", StringArgumentType.word()).suggests(IDS)
@@ -64,8 +64,8 @@ public final class Commands {
                 .then(lit("side").then(arg("id", StringArgumentType.word()).suggests(IDS)
                     .then(arg("side", StringArgumentType.word()).suggests((c, b) -> { b.suggest("T"); b.suggest("CT"); b.suggest("-"); return b.buildFuture(); })
                         .executes(c -> edit(c, "side")))))
-                .then(lit("map").executes(Commands::mapInfo)
-                    .then(lit("set").then(arg("name", StringArgumentType.word()).suggests(MAPS).executes(Commands::mapSet)))
+                .then(lit("map").executes(c -> practice() ? mapInfo(c) : 0)
+                    .then(lit("set").then(arg("name", StringArgumentType.word()).suggests(MAPS).executes(c -> practice() ? mapSet(c) : 0)))
                     .then(lit("auto").executes(c -> { CeLineup.maps.clearManual(); Mc.msg("地图改回自动识别"); return 1; })))
                 .then(lit("show")
                     .then(lit("off").executes(c -> show("off")))
@@ -88,7 +88,15 @@ public final class Commands {
         }
     }
 
+    /** In-world commands work only in practice rooms (see Gate). */
+    private static boolean practice() {
+        if (Gate.allowed()) return true;
+        Mc.msg("§c只在练习房里可用：在大厅输入 /ce practice <地图> 进入练习房");
+        return false;
+    }
+
     private static int help(CommandContext<FabricClientCommandSource> c) {
+        Mc.msg("§f只在练习房生效（用 §e/ce practice <地图>§f 进入），实战里不会显示任何东西。");
         Mc.msg("§f扔一颗道具后按 §eK§f（或 /cel save <名字>）保存为点位。");
         Mc.msg("§7/cel list · del [id] · rename <id> <名字> · note <id> <说明> · side <id> T|CT");
         Mc.msg("§7/cel map [set <地图>|auto] · show off|held|all · predict on|off · builtin on|off");

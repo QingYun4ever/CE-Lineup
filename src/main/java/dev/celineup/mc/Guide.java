@@ -49,6 +49,7 @@ public final class Guide {
     public void build(Minecraft mc, float partial) {
         draw.lines.clear(); draw.circles.clear(); draw.texts.clear(); draw.points.clear();
         hud.clear();
+        if (!Gate.allowed(mc)) return; // only in practice rooms
         hudColor = WHITE;
         atSpot = null;
         focusDest = null;
@@ -135,15 +136,30 @@ public final class Guide {
         for (Calibration.Model m : models) {
             V3 origin = eye.add(V3.of(m.off));
             Physics.Result r = Physics.simulate(origin, m.velocity(look, pv), held, col);
-            int c = i == 0 ? 0xD0FFFFFF : 0x90A0E0FF;
-            List<V3> pts = r.points.size() > 1 ? r.points.subList(1, r.points.size()) : r.points;
-            draw.polyline(pts, c, i == 0 ? 2.5f : 1.5f, false);
-            draw.polyline(pts, Draw.alpha(c, 0x40), 1.5f, true);
-            for (V3 b : r.bounces) draw.point(b, Draw.alpha(c, 0xC0), 4f, false);
-            draw.circle(r.end.add(new V3(0, 0.02, 0)), (float) Math.min(radius(held), 0.8), c, 2f, Draw.alpha(held.color, 0x30), true);
-            if (models.size() > 1) draw.text(r.end.add(new V3(0, 0.4, 0)), button(m.button), c, 0.3f, true);
+            drawArc(r, held, i == 0, models.size() > 1 ? button(m.button) : null);
             i++;
         }
+    }
+
+    /**
+     * CS2-style preview, drawn through walls: a bright line, a dot in the grenade's colour every 5 ticks (spacing
+     * shows speed), rings at bounces, and at the end a filled circle with a light beam and the flight time.
+     */
+    private void drawArc(Physics.Result r, NadeType held, boolean main, String label) {
+        int line = main ? 0xF0FFFFFF : 0xB0A0E0FF;
+        float w = main ? 3.5f : 2f;
+        List<V3> pts = r.points.size() > 1 ? r.points.subList(1, r.points.size()) : r.points;
+        draw.polyline(pts, line, w, true);
+        int dot = Draw.alpha(held.color, main ? 0xFF : 0xB0);
+        for (int k = 5; k < r.points.size(); k += 5) draw.point(r.points.get(k), dot, main ? 5f : 3.5f, true);
+        for (V3 b : r.bounces) draw.circle(b.add(new V3(0, 0.02, 0)), 0.22f, line, 2f, Draw.alpha(held.color, 0x60), true);
+        V3 end = r.end.add(new V3(0, 0.03, 0));
+        float rad = (float) Math.min(radius(held), main ? 1.0 : 0.7);
+        draw.circle(end, rad, Draw.alpha(held.color, 0xFF), main ? 3f : 2f, Draw.alpha(held.color, main ? 0x70 : 0x40), true);
+        draw.circle(end, 0.12f, line, 2f, line, true);
+        draw.line(end, end.add(new V3(0, main ? 2.2 : 1.4, 0)), Draw.alpha(held.color, main ? 0xD0 : 0x90), main ? 4f : 2.5f, true);
+        String t = String.format("%.1fs", r.ticks / 20.0);
+        draw.text(end.add(new V3(0, main ? 2.5 : 1.7, 0)), (label == null ? held.shortZh + " " : label + " ") + t, line, 0.4f, true);
     }
 
     private void drawAtSpot(LocalPlayer p, Lineup l, V3 eye, V3 feet, V3 look, int count) {

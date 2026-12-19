@@ -3,6 +3,7 @@ package dev.celineup;
 import dev.celineup.core.Store;
 import dev.celineup.core.ThrowRecord;
 import dev.celineup.mc.Commands;
+import dev.celineup.mc.Gate;
 import dev.celineup.mc.Guide;
 import dev.celineup.mc.Hud;
 import dev.celineup.mc.MapDetect;
@@ -12,6 +13,8 @@ import dev.celineup.mc.Tracker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
@@ -45,7 +48,9 @@ public final class CeLineup implements ClientModInitializer {
         keyPredict = Platform.key("predict", InputConstants.KEY_M);
 
         ClientTickEvents.END_CLIENT_TICK.register(CeLineup::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> tracker.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> { tracker.clear(); Gate.onDisconnect(); });
+        ClientSendMessageEvents.COMMAND.register(Gate::onCommand);
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay) Gate.onMessage(msg.getString()); });
         ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> Commands.register(d));
         Platform.world(partial -> guide.build(Minecraft.getInstance(), partial), () -> guide.draw);
         Platform.hud(g -> Hud.draw(g, guide));
@@ -54,6 +59,16 @@ public final class CeLineup implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         ticks++;
         if (openNext != null) { var s = openNext; openNext = null; Mc.setScreen(s.get()); }
+        Gate.tick(mc);
+        if (!Gate.allowed(mc)) {
+            // not in a practice room: no recording, no keys (the clicks are dropped, not kept for later)
+            tracker.clear();
+            while (keySave.consumeClick()) { }
+            while (keyCycle.consumeClick()) { }
+            while (keyMode.consumeClick()) { }
+            while (keyPredict.consumeClick()) { }
+            return;
+        }
         tracker.tick(mc);
         maps.tick(mc.level, ticks);
         while (keySave.consumeClick()) Commands.quickSave();
@@ -82,14 +97,14 @@ public final class CeLineup implements ClientModInitializer {
     // --- called from the packet listener mixin, on the client thread ---
     public static void onAdd(int id) {
         var level = Minecraft.getInstance().level;
-        if (level == null || tracker == null) return;
+        if (level == null || tracker == null || !Gate.allowed()) return;
         Entity e = level.getEntity(id);
         if (e != null) tracker.onAdd(e);
     }
 
     public static void onMove(int id) {
         var level = Minecraft.getInstance().level;
-        if (level == null || tracker == null) return;
+        if (level == null || tracker == null || !Gate.allowed()) return;
         tracker.onMove(level.getEntity(id));
     }
 
