@@ -160,16 +160,13 @@ public final class Guide {
     }
 
     /**
-     * CS2-style preview, drawn through walls: a bright line, a dot in the grenade's colour every 5 ticks (spacing
-     * shows speed), rings at bounces, and at the end a filled circle with a light beam and the flight time.
+     * CS2-style preview, drawn through walls: a bright continuous line, rings at bounces, and at the end a filled circle with a light beam and the flight time.
      */
     private void drawArc(Physics.Result r, NadeType held, boolean main, String label) {
         int line = main ? 0xF0FFFFFF : 0xB0A0E0FF;
         float w = main ? 3.5f : 2f;
         List<V3> pts = r.points.size() > 1 ? r.points.subList(1, r.points.size()) : r.points;
         draw.polyline(pts, line, w, true);
-        int dot = Draw.alpha(held.color, main ? 0xFF : 0xB0);
-        for (int k = 5; k < r.points.size(); k += 5) draw.point(r.points.get(k), dot, main ? 5f : 3.5f, true);
         for (V3 b : r.bounces) draw.circle(b.add(new V3(0, 0.02, 0)), 0.22f, line, 2f, Draw.alpha(held.color, 0x60), true);
         V3 end = r.end.add(new V3(0, 0.03, 0));
         float rad = (float) Math.min(radius(held), main ? 1.0 : 0.7);

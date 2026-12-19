@@ -75,21 +75,24 @@ public final class PipRender {
                 rgb = mix(rgb, SKY, Math.min(0.7, Math.max(0, (dist - 24) / 48)));
                 out[idx] = 0xFF000000 | rgb;
             }
-        // the flight, where it is not hidden
-        for (int k = 0; k < path.size(); k++) {
-            V3 q = path.get(k);
-            int[] s = project(c, q, th, aspect);
-            if (s == null) continue;
-            double dq = q.dist(c.pos());
-            boolean coloured = k % 5 == 0;
-            int size = coloured ? 2 : 1;
-            for (int y = s[1] - size / 2; y <= s[1] + size / 2; y++)
-                for (int x = s[0] - size / 2; x <= s[0] + size / 2; x++) {
-                    if (x < 0 || y < 0 || x >= W || y >= H) continue;
-                    int idx = y * W + x;
-                    if (depth[idx] + 0.2 < dq) continue;
-                    out[idx] = coloured ? 0xFF000000 | tint : 0xFFFFFFFF;
-                }
+        // the flight as a line, where it is not hidden
+        for (int k = 1; k < path.size(); k++) {
+            V3 a = path.get(k - 1), b = path.get(k);
+            int[] sa = project(c, a, th, aspect), sb = project(c, b, th, aspect);
+            int steps = sa == null || sb == null ? 24 : Math.max(1, Math.max(Math.abs(sb[0] - sa[0]), Math.abs(sb[1] - sa[1])) * 2);
+            for (int q = 0; q <= steps; q++) {
+                V3 m = a.add(b.sub(a).mul((double) q / steps));
+                int[] s = project(c, m, th, aspect);
+                if (s == null) continue;
+                double dq = m.dist(c.pos());
+                for (int y = s[1]; y <= s[1] + 1; y++)
+                    for (int x = s[0]; x <= s[0] + 1; x++) {
+                        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                        int idx = y * W + x;
+                        if (depth[idx] + 0.2 < dq) continue;
+                        out[idx] = 0xFFFFFFFF;
+                    }
+            }
         }
         // landing marker
         int[] s = project(c, end, th, aspect);
