@@ -85,17 +85,18 @@ public final class Guide {
             return;
         }
         List<Lineup> all = new ArrayList<>();
-        for (Lineup l : solved) if (held == null || l.type.sameFamily(held)) all.add(l);
         for (Lineup l : map == null || !show ? List.<Lineup>of() : store.forMap(map)) {
             if (held != null && !l.type.sameFamily(held)) continue;
             if (l.endV().dist(eye) > st.range && l.standV().dist(eye) > st.range) continue;
             all.add(l);
         }
-        if (all.isEmpty()) return;
+        if (all.isEmpty() && solved.isEmpty()) return;
 
         // 1) standing on a spot?
         List<Lineup> here = new ArrayList<>();
-        for (Lineup l : all) {
+        List<Lineup> spots = new ArrayList<>(solved);
+        spots.addAll(all);
+        for (Lineup l : spots) {
             V3 s = l.standV();
             if (Math.hypot(s.x() - feet.x(), s.z() - feet.z()) < AT_SPOT && Math.abs(s.y() - feet.y()) < 1.6) here.add(l);
         }
@@ -107,9 +108,11 @@ public final class Guide {
             String key = first.id + same.size();
             if (!key.equals(cycleKey)) { cycleKey = key; cycle = 0; }
             atSpot = same.get(Math.floorMod(cycle, same.size()));
+            drawSolved(solved, atSpot);
             drawAtSpot(p, atSpot, eye, feet, look, same.size());
             return;
         }
+        drawSolved(solved, null);
 
         // 2) destinations; the one under the crosshair is focused
         List<Dest> dests = group(all);
@@ -134,6 +137,30 @@ public final class Guide {
         if (focusDest != null) {
             hud.add(color(focusDest.type) + focusDest.type.zh + " §f→ " + names(focusDest, 3));
             hud.add("§7" + focusDest.lineups.size() + " 个站位，走到亮起的圈里");
+        }
+    }
+
+    /** Deep, distinct colours for the solver's results, by rank. */
+    private static final int[] SOLVE_COLORS = {0xFFC62828, 0xFF1565C0, 0xFF2E7D32, 0xFF6A1B9A, 0xFFE65100, 0xFF00838F, 0xFFAD1457};
+
+    public static int solveColor(int i) { return SOLVE_COLORS[Math.floorMod(i, SOLVE_COLORS.length)]; }
+
+    /** /cel solve results stay on screen, each in its own colour, until /cel solve clear: stand ring, number, flight. */
+    private void drawSolved(List<Lineup> solved, Lineup skip) {
+        for (int i = 0; i < solved.size(); i++) {
+            Lineup l = solved.get(i);
+            if (l == skip) continue;
+            int c = solveColor(i);
+            V3 st = l.standV().add(new V3(0, 0.03, 0));
+            draw.circle(st, 0.32f, c, 3.5f, Draw.alpha(c, 0x90), true);
+            draw.line(st, l.eyeV(), Draw.alpha(c, 0xE0), 3f, true);
+            draw.text(l.eyeV().add(new V3(0, 0.45, 0)), "#" + (i + 1), 0xFFFFFFFF, 0.5f, true);
+            if (l.path != null && l.path.size() > 1) {
+                List<V3> pts = new ArrayList<>();
+                for (double[] q : l.path) pts.add(V3.of(q));
+                draw.polyline(pts, Draw.alpha(c, 0xE0), 3f, true);
+            }
+            draw.circle(l.endV().add(new V3(0, 0.04, 0)), 0.35f, c, 3f, Draw.alpha(c, 0x70), true);
         }
     }
 
@@ -186,7 +213,8 @@ public final class Guide {
         double dPitch = l.pitch - p.getXRot();
         double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, want.dot(look)))));
         boolean angOk = ang < ANG_OK;
-        int c = l.type.color;
+        int si = Solve.lineups().indexOf(l);
+        int c = si >= 0 ? solveColor(si) : l.type.color;
         // stand marker
         draw.circle(stand.add(new V3(0, 0.03, 0)), 0.22f, posOk ? GREEN : YELLOW, 3f, Draw.alpha(posOk ? GREEN : YELLOW, 0x50), true);
         draw.point(stand.add(new V3(0, 0.03, 0)), posOk ? GREEN : YELLOW, 6f, true);
