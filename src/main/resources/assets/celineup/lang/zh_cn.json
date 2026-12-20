@@ -58,6 +58,6 @@
   "celineup.manage.import.folder.done": "导入 %s 个文件：新增 %s 个点位，%s 个已经有了，%s 个文件读不了",
   "celineup.manage.folder": "打开文件夹",
   "celineup.manage.failed": "§c失败：%s",
-  "key.celineup.nadeview": "道具视角（按住，镜头跟着预判飞）",
+  "key.celineup.nadeview": "道具视角（按住：看预判落点 / 跟随扔出的道具）",
   "key.celineup.freecam": "观察者视角（切换，人物不动）"
 }

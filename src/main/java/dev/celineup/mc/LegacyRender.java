@@ -91,6 +91,15 @@ public final class LegacyRender {
                 }
             }
         }
+        if (!d.quads.isEmpty()) {
+            VertexConsumer q = buffers.getBuffer(RenderType.debugQuads());
+            for (Draw.Quad x : d.quads) {
+                vtx(q, pose, c, x.a(), x.argb());
+                vtx(q, pose, c, x.b(), x.argb());
+                vtx(q, pose, c, x.c(), x.argb());
+                vtx(q, pose, c, x.d(), x.argb());
+            }
+        }
         for (Draw.Line l : d.lines) line(pose, c, l.a(), l.b(), l.argb(), l.width(), l.top());
         for (Draw.Point p : d.points) {
             double s = 0.012 * p.size();

@@ -47,7 +47,7 @@ public final class Guide {
     public void nextAtSpot() { cycle++; }
 
     public void build(Minecraft mc, float partial) {
-        draw.lines.clear(); draw.circles.clear(); draw.texts.clear(); draw.points.clear();
+        draw.clear(Mc.camPos());
         hud.clear();
         if (!Gate.allowed(mc)) { lastPred = null; return; } // only in practice rooms
         String cam = CamCtl.hudLine();
@@ -75,8 +75,8 @@ public final class Guide {
         if (solving != null) hud.add(solving);
         V3 goal = Solve.target();
         if (goal != null) {
-            draw.circles.add(new Draw.Circle(goal, (float) Solve.tolerance(), 0xFFFF55FF, 3f, 0x33FF55FF, true));
-            draw.texts.add(new Draw.Text(goal.add(new V3(0, 0.6, 0)), "反推目标", 0xFFFF55FF, 1f, true));
+            draw.circle(goal, (float) Solve.tolerance(), 0xFFFF55FF, 3f, 0x33FF55FF, true);
+            draw.text(goal.add(new V3(0, 0.6, 0)), "反推目标", 0xFFFF55FF, 1f, true);
         }
         List<Lineup> solved = Solve.lineups();
         if (!show && solved.isEmpty()) return;

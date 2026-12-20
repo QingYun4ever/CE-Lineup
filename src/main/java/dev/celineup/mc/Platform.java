@@ -128,6 +128,7 @@ public final class Platform {
     //#if MC >= 1.21.11
     private static void emit(Draw d) {
         for (Draw.Circle c : d.circles) top(Gizmos.circle(Mc.vec(c.c()), c.r(), GizmoStyle.strokeAndFill(c.stroke(), c.width(), c.fill())), c.top());
+        for (Draw.Quad q : d.quads) top(Gizmos.rect(Mc.vec(q.a()), Mc.vec(q.b()), Mc.vec(q.c()), Mc.vec(q.d()), GizmoStyle.fill(q.argb())), q.top());
         for (Draw.Line l : d.lines) top(Gizmos.line(Mc.vec(l.a()), Mc.vec(l.b()), l.argb(), l.width()), l.top());
         for (Draw.Point p : d.points) top(Gizmos.point(Mc.vec(p.p()), p.argb(), p.size()), p.top());
         for (Draw.Text t : d.texts) top(Gizmos.billboardText(t.s(), Mc.vec(t.p()), TextGizmo.Style.forColorAndCentered(t.argb()).withScale(t.scale())), t.top());

@@ -56,6 +56,6 @@
   "celineup.manage.import.folder.done": "Imported %s files: %s new lineups, %s already there, %s unreadable files",
   "celineup.manage.folder": "Open folder",
   "celineup.manage.failed": "§cFailed: %s",
-  "key.celineup.nadeview": "Grenade view (hold, camera rides the prediction)",
+  "key.celineup.nadeview": "Grenade view (hold: predicted landing / follow the throw)",
   "key.celineup.freecam": "Free camera (toggle, player stays)"
 }

@@ -15,7 +15,8 @@ import java.util.List;
  *  - free camera (toggle, F6), like Tweakeroo's: the camera leaves the body and flies through walls with WASD,
  *    jump/sneak for up/down and sprint for speed; the player stands still (its movement input is zeroed, so
  *    nothing moves on the server) and keeps its aim;
- *  - grenade view (hold V with a grenade): the camera rides the predicted flight to the landing and stays there.
+ *  - grenade view (hold V with a grenade): before the throw the camera looks at the predicted landing (it follows
+ *    the aim live); after the throw it follows the real grenade.
  * Off everywhere else: Gate decides, and leaving a practice room drops it at once.
  */
 public final class CamCtl {
@@ -28,9 +29,7 @@ public final class CamCtl {
     private static V3 camPos, camPrev;                // free camera, per tick (interpolated per frame)
     private static boolean freeOn;                     // free camera toggled on
     private static net.minecraft.world.entity.player.Input keys = net.minecraft.world.entity.player.Input.EMPTY;
-    private static long nadeStart;
     private static KeyMapping keyFree, keyNade;
-    private static final double NADE_SPEED = 1.5;   // flight ticks per real tick in the grenade view
 
     /** What the camera should show this frame. */
     public record View(V3 pos, float yaw, float pitch, boolean detached) { }
@@ -72,7 +71,6 @@ public final class CamCtl {
                 yaw = mc.player.getYRot(); pitch = mc.player.getXRot();
                 camPos = camPrev = Mc.v(mc.player.getEyePosition());
             }
-            if (want == Mode.NADE) nadeStart = System.nanoTime();
             mode = want;
         }
         if (mode == Mode.FREE) moveCamera();
@@ -103,6 +101,7 @@ public final class CamCtl {
     /** Mouse turning of an entity; true = taken (the player's own rotation does not change). */
     public static boolean onTurn(Entity e, double dx, double dy) {
         if (mode == Mode.NONE || e != Minecraft.getInstance().player) return false;
+        if (mode == Mode.NADE && followId < 0) return false; // landing preview: the mouse still aims
         if (!Gate.allowed()) { mode = Mode.NONE; return false; }
         if (mode == Mode.FREE) {
             yaw += (float) (dx * 0.15);
@@ -140,22 +139,7 @@ public final class CamCtl {
         Guide.Pred pr = CeLineup.guide.lastPred;
         if (pr == null || pr.path() == null || pr.path().size() < 2) return null;
         List<V3> path = pr.path();
-        double t = (System.nanoTime() - nadeStart) / 50_000_000.0 * NADE_SPEED;
-        int last = path.size() - 1;
-        if (t < last) {
-            int i = (int) Math.floor(t);
-            double f = t - i;
-            V3 a = path.get(i), b = path.get(Math.min(last, i + 1));
-            V3 p = a.add(b.sub(a).mul(f));
-            V3 dir = b.sub(a);
-            if (dir.len() < 1e-3) dir = path.get(last).sub(p);
-            dir = dir.norm();
-            // a little behind and above the grenade, looking along its flight and, near the end, at the landing
-            V3 cam = clipped(col, p, p.sub(dir.mul(1.2)).add(new V3(0, 0.3, 0)));
-            V3 look = dir.mul(Math.max(0, 1 - t / last)).add(pr.end().sub(cam).norm().mul(Math.min(1, t / last))).norm();
-            return new View(cam, (float) look.yaw(), (float) look.pitch(), true);
-        }
-        // landed: hover behind and above the landing spot, looking at it
+        // not thrown yet: straight to the predicted landing, seen from behind and above (no flight)
         V3 end = pr.end();
         V3 h = end.sub(path.get(0));
         V3 dir = new V3(h.x(), 0, h.z()).norm();
@@ -178,7 +162,7 @@ public final class CamCtl {
     public static String hudLine() {
         return switch (mode) {
             case FREE -> "§b观察者视角 §7· WASD/空格/Shift 飞，疾跑加速 · 人物原地不动 · 再按一次退出";
-            case NADE -> followId >= 0 ? "§b道具视角 · 跟随刚扔出的道具 §7· 松开键回来" : "§b道具视角 · 预演轨迹 §7· 松开键回来";
+            case NADE -> followId >= 0 ? "§b道具视角 · 跟随刚扔出的道具 §7· 松开键回来" : "§b道具视角 · 预判落点 §7· 转动准星落点跟着变 · 松开键回来";
             default -> null;
         };
     }

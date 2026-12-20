@@ -36,6 +36,17 @@ public final class Mc {
 
     public static V3 v(Vec3 v) { return new V3(v.x, v.y, v.z); }
 
+    /** Where the camera is this frame (after our camera mixin placed it). */
+    public static V3 camPos() {
+        //#if MC >= 26.2
+        return v(Minecraft.getInstance().gameRenderer.mainCamera().position());
+        //#elif MC >= 1.21.11
+        return v(Minecraft.getInstance().gameRenderer.getMainCamera().position());
+        //#else
+        return v(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        //#endif
+    }
+
     public static Vec3 vec(V3 v) { return new Vec3(v.x(), v.y(), v.z()); }
 
     //#if MC >= 1.21.11
